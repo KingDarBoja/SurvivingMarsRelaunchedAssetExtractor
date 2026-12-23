@@ -1,6 +1,6 @@
 # Surviving Mars: Relaunched — Asset Extractor Implementation Plan
 
-> **Status:** Draft — awaiting approval before implementation  
+> **Status:** Approved — In Implementation (all design decisions confirmed)  
 > **Target Game Directory:** `D:\Steam\steamapps\common\Project Spark`  
 > **Workspace:** `d:\Surviving_Mars_Modding\SurvivingMarsRelaunchedAssetExtractor`  
 > **Audit Date:** 2026-12-23
@@ -115,8 +115,8 @@ flowchart TD
 1. **Discovery & Initialization**: Locate `ModTools\Src`, `Packs\`, and `Local\`; detect installed DLC folders (`alan`, `norman`, `thomas`); select target language.
 2. **Archive & Localization Loading**: Open `Local\<Lang>.fpk` via `FLPKReader`, decompress `CurrentLanguage/Game.csv`, and build the ID → localized text lookup dictionary.
 3. **Parsing & Decoding**: Parse plain-text Lua presets with `LuaPresetParser` and decode compiled `MapData/*.lua` bytecode from `Packs\Data.fpk` via `LuacMapDataDecoder`.
-4. **Normalization & Cross-Referencing**: Tag every record with `source_dlc` (`"base"`, `"alan"`, `"norman"`, `"thomas"`), resolve `T()` strings, preserve raw + scaled numeric values, and build cross-references (e.g., `tech.unlocked_buildings` ↔ `building.unlocked_by_tech`, `challenge` ↔ `landing_spot`, `coordinate` ↔ `eligible_maps`).
-5. **Serialization**: Emit formatted UTF-8 JSON files per category plus `manifest.json`. Optionally merge runtime data exported by the Lua Companion Dumper.
+4. **Normalization & Cross-Referencing**: Tag every record with `source_dlc` (`"base"`, `"alan"`, `"norman"`, `"thomas"`), resolve `T()` strings, apply game scale divisors (scaled values only), and build cross-references (e.g., `tech.unlocked_buildings` ↔ `building.unlocked_by_tech`, `challenge` ↔ `landing_spot`, `coordinate` ↔ `eligible_maps`).
+5. **Serialization**: Emit formatted UTF-8 JSON files per category (`map_coordinates.json` compact by default) plus `manifest.json`. Optionally unpack referenced icons (`--extract-icons`) and merge runtime data exported by the Lua Companion Dumper.
 
 ---
 
@@ -254,9 +254,9 @@ Every run writes `manifest.json` plus one formatted JSON file per requested cate
 | Output File | Primary Source Preset(s) (Base + DLC) | Approx. Verified Records | Key Enrichments |
 | --- | --- | --- | --- |
 | `manifest.json` | Generated | 1 | Game path, extraction timestamp, language, detected DLCs, schema version, per-file counts & SHA/size |
-| `tech_tree.json` | `Tech.lua` (base+alan+norman), `TechFieldPreset.lua`, `TechGroup.lua`, `XPresetMapLabel.lua` (+ optional `TechPreset.lua`) | **503** techs, 26 fields, 50 groups, 48 map labels | 2D `map_pos`, `prerequisites` & reverse `unlocks_nodes`, `parameters`, `effects`, `unlocked_buildings`, `unlocked_upgrades`, `breakthroughs` separated, `source_dlc` |
-| `buildings.json` | `BuildingTemplate/*.lua` (base+alan+norman+thomas), `BuildCategory.lua`, `BuildMenuSubcategory.lua` | **348** buildings (295 base + DLC), 17 categories, 65 subcategories | Raw + scaled construction/maintenance costs, power/water/air production & consumption, nested `upgrades` with modifiers, dome rules, `unlocked_by_tech`, `source_dlc` |
-| `map_coordinates.json` | `Packs/Textures.fpk` overlays + `MarsLocales.lua` + `LandingSpot.lua` + `MapData` | **50,901** coords at 1° step | Formatted ID (`41N111W`), altitude (m), temp (°C), locale name, raw & 1–4 ratings for resources/threats, eligible blank maps, landing spot refs (`--coord-format json\|ndjson`) |
+| `tech_tree.json` | `Tech.lua` (base+alan+norman), `TechFieldPreset.lua`, `TechGroup.lua`, `XPresetMapLabel.lua` (optional `TechPreset.lua` behind `--include-obsolete`) | **503** techs, 26 fields, 50 groups, 48 map labels | 2D `map_pos`, `prerequisites` & reverse `unlocks_nodes`, `parameters`, `effects`, `unlocked_buildings`, `unlocked_upgrades`, `breakthroughs` separated, `source_dlc` |
+| `buildings.json` | `BuildingTemplate/*.lua` (base+alan+norman+thomas), `BuildCategory.lua`, `BuildMenuSubcategory.lua` | **348** buildings (295 base + DLC), 17 categories, 65 subcategories | **Scaled-only** construction/maintenance costs, power/water/air production & consumption, nested `upgrades` with modifiers, dome rules, `unlocked_by_tech`, `source_dlc` |
+| `map_coordinates.json` | `Packs/Textures.fpk` overlays + `MarsLocales.lua` + `LandingSpot.lua` + `MapData` | **50,901** coords at 1° step | **Compact JSON by default**; formatted ID (`41N111W`), altitude (m), temp (°C), locale name, raw & 1–4 ratings for resources/threats, eligible blank maps, landing spot refs (`--coord-format json\|ndjson`) |
 | `landing_spots.json` | `LandingSpot.lua` | **40** spots | Enriched with computed overlay ratings, altitude, temperature, locale, and linked challenge |
 | `maps.json` | `Packs/Data.fpk` (`MapData/*.lua`) + `RandomMapPreset.lua` | **144** maps, **34** random map presets | `challenge_rating`, `topography_difficulty`, `altitude`/`lat`/`lon` ranges, `weight`, `type_info`, environment, `ResPreset`/threat overrides |
 | `sponsors.json` | `MissionSponsorPreset.lua`, `SponsorGoals.lua`, `MissionLogoPreset.lua`, `DumbAIDef.lua` | **18** sponsors, 54 goals, 30 logos, 17 rival AIs | Starting funding, cargo, rockets, bonus techs, unlocked buildings, linked goals & DLC tags |
@@ -384,23 +384,23 @@ Every run writes `manifest.json` plus one formatted JSON file per requested cate
       "build_once": true,
       "dome_forbidden": true,
       "can_refab": false,
-      "build_points": { "raw": 120000, "scaled": 120.0 },
+      "build_points": 120,
       "construction_cost": {
-        "Concrete": { "raw": 200000, "scaled": 200.0 },
-        "Metals": { "raw": 600000, "scaled": 600.0 },
-        "Polymers": { "raw": 500000, "scaled": 500.0 }
+        "Concrete": 200,
+        "Metals": 600,
+        "Polymers": 500
       },
       "maintenance": {
         "resource": "Polymers",
-        "amount": { "raw": 5000, "scaled": 5.0 }
+        "amount": 5
       },
       "production": {
-        "electricity": { "raw": 600000, "scaled": 600.0 }
+        "electricity": 600
       },
       "consumption": {
-        "air": { "raw": 0, "scaled": 0.0 },
-        "water": { "raw": 0, "scaled": 0.0 },
-        "max_water_charge": { "raw": 150000, "scaled": 150.0 }
+        "air": 0,
+        "water": 0,
+        "max_water_charge": 150
       },
       "custom_labels": ["OutsideBuildings", "WonderBuildings"],
       "unlocked_by_tech": [],
@@ -412,11 +412,11 @@ Every run writes `manifest.json` plus one formatted JSON file per requested cate
           "icon": "UI/IconsRemaster/Upgrades/eternal_fusion_01.png",
           "can_disable": false,
           "cost": {
-            "Polymers": { "raw": 100000, "scaled": 100.0 },
-            "PreciousMetals": { "raw": 150000, "scaled": 150.0 }
+            "Polymers": 100,
+            "PreciousMetals": 150
           },
           "modifiers": [
-            { "prop": "electricity_production", "add_value": 400000 }
+            { "prop": "electricity_production", "add_value": 400 }
           ]
         }
       ],
@@ -604,7 +604,8 @@ uv run smr-extract merge-dump "$env:APPDATA\Surviving Mars Relaunched\SMR_AssetD
 | `--coord-format` | `json` | `json` or `ndjson` for `map_coordinates` |
 | `--skip-coordinates` | `false` | Skip full planet grid generation for fast runs |
 | `--include-obsolete` | `false` | Include legacy pre-Relaunched `TechPreset.lua` entries |
-| `--indent` / `--compact` | `--indent 2` | Pretty-printed indentation or minified single-line JSON |
+| `--extract-icons` | `false` | Extract referenced UI/DLC icons to `icons/` as PNG (Pillow + `hgimgcvt.exe` fallback) |
+| `--indent` / `--compact` | `--indent 2` (compact default for `map_coordinates.json`) | Pretty-printed indentation or minified single-line JSON |
 
 ---
 
@@ -666,9 +667,9 @@ Runs against `D:\Steam\steamapps\common\Project Spark` (skippable via pytest mar
 - **Python PATH quirk**: On Windows, `python` may invoke the Microsoft Store stub; always run via `uv run` with managed CPython (`3.13` / `3.14`).
 - **Haemimont Lua 5.3 bytecode minor differences**: If any `MapData/*.lua` file uses an unexpected Lua opcode, `luac_mapdata.py` should emit a clear diagnostic with the opcode & file name rather than silently dropping data.
 
-### Open Decisions for Review Before Implementation
-1. **Default coordinate output format**: Should `map_coordinates` default to standard pretty JSON (`map_coordinates.json`, ~25–35 MB) or compact/NDJSON (`map_coordinates.ndjson`), or keep `landing_spots.json` + compact `map_coordinates.json`?
-2. **Obsolete `TechPreset.lua` entries**: Exclude legacy pre-Relaunched tech presets by default (available via `--include-obsolete`), or include them in a separate `legacy_tech_presets` section?
-3. **Numeric scaling format**: Emit **both** raw engine integers and human-readable scaled values (e.g., `{ "raw": 200000, "scaled": 200.0 }` using `const.ResourceScale = 1000`), or scaled values only for cleaner JSON?
-4. **Icon/image extraction**: Keep output strictly as JSON with relative game icon paths (e.g., `"UI/IconsRemaster/Buildings/artificial_sun.png"`), or add an optional `--extract-icons` flag to unpack matching icons from `Packs\UI.fpk`?
-5. **In-game Lua Companion Dumper**: Confirm whether you want `lua_dumper/` and `merge-dump` implemented as part of Phase 5 alongside the Python extractor.
+### Confirmed Design Decisions
+1. **Default coordinate output format:** **Compact JSON** by default for `map_coordinates.json` (single-line minified JSON; `--coord-format ndjson` also supported). Other categories default to `--indent 2` unless `--compact` is passed.
+2. **Obsolete `TechPreset.lua` entries:** **Excluded by default**, gated behind `--include-obsolete`.
+3. **Numeric scaling format:** **Scaled values only** (clean `int` / `float` numbers using verified `const.Scale.*` divisors: `Resources=1000`, `sols=720000`, `h=30000`, `mil=1000000`, `SoilQuality=100`, `Stat=1000`).
+4. **Icon/image extraction:** Optional `--extract-icons` flag extracting referenced icons from `Packs\UI.fpk` (strips leading `UI/`), `Packs\Textures.fpk` (strips leading `Textures/`), and `DLC\{alan,norman,thomas}.fpk` (keeps full path), converting `.dds` → `.png` via Pillow with `ModTools\hgimgcvt.exe` fallback.
+5. **In-game Lua Companion Dumper:** **Included** — both `lua_dumper/` (`metadata.lua` + `Code/Script.lua`) and `smr-extract merge-dump`.
