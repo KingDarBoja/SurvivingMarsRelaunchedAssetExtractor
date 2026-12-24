@@ -5,8 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 from smr_extractor.config import SCHEMA_VERSION
+from smr_extractor.core.localization import LocalizedText, extract_buildinginfo_refs
 from smr_extractor.core.lua_parser import PlaceObjNode
 from smr_extractor.extractors.base import BaseExtractor, ExtractionContext
+
+
+def _raw_localized(ctx: ExtractionContext, val: Any) -> str:
+    if isinstance(val, LocalizedText):
+        if val.untranslated:
+            return val.text
+        return ctx.loc.lookup(val.loc_id, val.text)
+    return val if isinstance(val, str) else ""
 
 
 def _extract_params(node: PlaceObjNode) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -103,6 +112,7 @@ class TechTreeExtractor(BaseExtractor):
         nodes_out: list[dict[str, Any]] = []
         breakthroughs_out: list[dict[str, Any]] = []
         position_overrides: list[dict[str, Any]] = []
+        skipped_ids: set[str] = set()
         reverse_edges: dict[str, list[str]] = {}
 
         for item in ctx.get_merged_presets("Tech"):
@@ -121,6 +131,29 @@ class TechTreeExtractor(BaseExtractor):
                 continue
 
             param_list, param_map = _extract_params(item.node)
+            if "MaxRepeatsCount" in f:
+                param_map["MaxRepeatsCount"] = f["MaxRepeatsCount"]
+
+            # Extract <buildinginfo('Id')> references before cleaning text
+            raw_desc = _raw_localized(ctx, f.get("Description"))
+            raw_short = _raw_localized(ctx, f.get("ShortDescription"))
+            referenced_buildings = extract_buildinginfo_refs(f"{raw_desc}\n{raw_short}")
+
+            resolved_desc = ctx.resolve_text(f.get("Description"), params=param_map)
+            desc_check = (
+                resolved_desc.get("text", "")
+                if isinstance(resolved_desc, dict)
+                else (resolved_desc or "")
+            )
+            icon_val = f.get("Icon")
+            is_obsolete = bool(f.get("Obsolete", False))
+            is_disabled = (not str(desc_check).strip()) and (not str(icon_val or "").strip())
+
+            if not include_obsolete and (is_obsolete or is_disabled):
+                if isinstance(tid, str):
+                    skipped_ids.add(tid)
+                continue
+
             is_breakthrough = group == "Breakthroughs"
 
             prereqs: list[str] = []
@@ -158,9 +191,9 @@ class TechTreeExtractor(BaseExtractor):
                 "short_description": ctx.resolve_text(
                     f.get("ShortDescription"), params=param_map
                 ),
-                "description": ctx.resolve_text(f.get("Description"), params=param_map),
+                "description": resolved_desc,
                 "flavor": ctx.resolve_text(f.get("flavor"), params=param_map),
-                "icon": f.get("Icon"),
+                "icon": icon_val,
                 "is_breakthrough": is_breakthrough,
                 "lock_state": f.get("LockState"),
                 "unknown": f.get("Unknown", False),
@@ -172,8 +205,16 @@ class TechTreeExtractor(BaseExtractor):
                 "effects": effects_out,
                 "unlocked_buildings": unlocked_buildings,
                 "unlocked_upgrades": unlocked_upgrades,
+                "referenced_buildings": referenced_buildings,
                 "source_dlc": item.source_dlc,
             }
+            if include_obsolete:
+                entry["obsolete"] = is_obsolete
+                entry["disabled"] = is_disabled
+            if f.get("Repeatable"):
+                entry["repeatable"] = True
+            if "MaxRepeatsCount" in f:
+                entry["max_repeats_count"] = f["MaxRepeatsCount"]
             if "breakthrough_appear_in" in f:
                 entry["breakthrough_appear_in"] = ctx.serialize(f["breakthrough_appear_in"])
             if "Condition" in f:
@@ -188,11 +229,17 @@ class TechTreeExtractor(BaseExtractor):
             else:
                 nodes_out.append(entry)
 
-        # Attach reverse edges
+        # Strip dangling edges to skipped obsolete/disabled techs and attach reverse edges
         for node_entry in nodes_out:
+            if skipped_ids:
+                node_entry["prerequisites"] = [
+                    p for p in node_entry["prerequisites"] if p not in skipped_ids
+                ]
             nid = node_entry["id"]
             if isinstance(nid, str) and nid in reverse_edges:
-                node_entry["unlocks_nodes"] = sorted(set(reverse_edges[nid]))
+                node_entry["unlocks_nodes"] = sorted(
+                    {u for u in reverse_edges[nid] if u not in skipped_ids}
+                )
 
         nodes_out.sort(key=lambda x: (str(x.get("group") or ""), str(x.get("id") or "")))
         breakthroughs_out.sort(key=lambda x: str(x.get("id") or ""))

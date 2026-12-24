@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from smr_extractor.core.localization import LocalizationTable, LocalizedText, clean_sol_markup
+from smr_extractor.core.localization import (
+    LocalizationTable,
+    LocalizedText,
+    clean_sol_markup,
+    extract_buildinginfo_refs,
+)
 
 GAME_DIR = Path(r"D:\Steam\steamapps\common\Project Spark")
 
@@ -32,6 +37,31 @@ def test_clean_sol_markup_percent_abs_and_names() -> None:
         preset_names={("PolicyDef", "Economy"): "Economic Policy"},
     )
     assert cleaned == "Malfunctions 50% less often with Economic Policy."
+
+
+def test_clean_sol_markup_tech_tags_and_buildinginfo() -> None:
+    raw = (
+        "New Building: <em>Polymer Factory</em> (<buildinginfo('PolymerPlant')>) - "
+        "Produces Polymers.\n"
+        "New Building: <em>Fuel Refinery</em> (<buildinginfo('FuelFactory')>) - "
+        "Produces Fuel."
+    )
+    assert extract_buildinginfo_refs(raw) == ["PolymerPlant", "FuelFactory"]
+    assert clean_sol_markup(raw) == (
+        "New Building: Polymer Factory - Produces Polymers.\n"
+        "New Building: Fuel Refinery - Produces Fuel."
+    )
+
+    rich = (
+        "<if(is_sponsor('ESA'))><em>Low-G Lab</em>, </if>"
+        "Gain <percentWithSign(bonus)>, save <abs(cost)> Compute, "
+        "+<Stat(comfort,'Comfort')>, +<resource(3000,'VegetationTP')> "
+        "(<icon_TemperatureTP_alt>)."
+    )
+    assert (
+        clean_sol_markup(rich, params={"bonus": 50, "cost": -1, "comfort": 5000})
+        == "Low-G Lab, Gain +50%, save 1 Compute, +5 Comfort, +3 Vegetation (Temperature)."
+    )
 
 
 def test_csv_translation_precedence() -> None:

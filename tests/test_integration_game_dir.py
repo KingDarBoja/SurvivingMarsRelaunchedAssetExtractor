@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -87,6 +88,22 @@ def test_full_extraction_end_to_end(tmp_path: Path) -> None:
     assert cw["breakthrough_appear_in"] == ["Underground"]
     assert len(cw["parameters"]) == 3
 
+    # Improved tech cleanup: buildinginfo extracted, empty/obsolete excluded, zero leftover tags
+    lh = nodes["LowGHydrosynthsis"]
+    assert lh["referenced_buildings"] == ["PolymerPlant", "FuelFactory"]
+    assert "<buildinginfo" not in lh["description"]
+    assert "New Building: Polymer Factory - Produces Polymers" in lh["description"]
+    assert "DecommissionProtocol" not in nodes
+    assert "Left_Section_Center" not in bts
+    assert "5" in nodes["RobotFarmingRoutines"]["description"]
+    leftover_tags = []
+    for t in tech_data["nodes"] + tech_data["breakthroughs"]:
+        for fld in ("description", "short_description", "flavor"):
+            val = t.get(fld) or ""
+            for m in re.finditer(r"<[^>]+>", val):
+                leftover_tags.append((t["id"], fld, m.group(0)))
+    assert not leftover_tags, f"Unexpected leftover tags: {leftover_tags[:10]}"
+
     # Maps & landing spots
     maps_data = json.loads((out_dir / "maps.json").read_text(encoding="utf-8"))
     assert len(maps_data["maps"]) == 144
@@ -140,6 +157,9 @@ def test_include_obsolete_and_spanish_localization(tmp_path: Path) -> None:
     assert "legacy_tech_presets" in tech_data
     assert len(tech_data["legacy_tech_presets"]) > 200
     assert any(f["obsolete"] for f in tech_data["fields"])
+    all_nodes = {n["id"]: n for n in tech_data["nodes"]}
+    assert all_nodes["DecommissionProtocol"]["obsolete"] is True
+    assert all_nodes["DecommissionProtocol"]["disabled"] is True
 
     blds = {
         b["id"]: b
