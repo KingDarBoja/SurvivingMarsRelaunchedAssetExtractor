@@ -96,6 +96,8 @@ def test_full_extraction_end_to_end(tmp_path: Path) -> None:
     assert "DecommissionProtocol" not in nodes
     assert "Left_Section_Center" not in bts
     assert "5" in nodes["RobotFarmingRoutines"]["description"]
+    assert "Water Water" not in nodes["LakeCrafting"]["description"]
+    assert "Water of Mars." in nodes["LakeCrafting"]["description"]
     leftover_tags = []
     for t in tech_data["nodes"] + tech_data["breakthroughs"]:
         for fld in ("description", "short_description", "flavor"):

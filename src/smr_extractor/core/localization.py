@@ -187,9 +187,6 @@ def clean_sol_markup(
 
     out = _RE_RESOURCE_LITERAL.sub(_sub_res_literal, out)
 
-    for icon_tag, label in _ICON_ALT_LABELS.items():
-        out = out.replace(f"<{icon_tag}>", label)
-
     if preset_names:
         def _sub_name(m: re.Match[str]) -> str:
             cls, obj_id = m.group(1), m.group(2)
@@ -205,6 +202,14 @@ def clean_sol_markup(
     out = _RE_RES_ICON.sub(lambda m: m.group(1), out)
     out = out.replace("<newline>", "\n").replace("<bullet>", "• ")
     out = _RE_TAG_STRIP.sub("", out)
+    # Substitute <icon_*TP_alt> after stripping <em> etc., collapsing duplicate adjacent labels
+    for icon_tag, label in _ICON_ALT_LABELS.items():
+        out = re.sub(
+            rf"(?:\b{label}\s+)?<{icon_tag}>(?:\s+{label}\b)?",
+            label,
+            out,
+            flags=re.IGNORECASE,
+        )
     # Normalize multiple spaces and trailing whitespace per line while preserving paragraphs
     lines = [_RE_MULTI_SPACE.sub(" ", line).strip() for line in out.splitlines()]
     return "\n".join(lines).strip()

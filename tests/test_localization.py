@@ -62,6 +62,14 @@ def test_clean_sol_markup_tech_tags_and_buildinginfo() -> None:
         clean_sol_markup(rich, params={"bonus": 50, "cost": -1, "comfort": 5000})
         == "Low-G Lab, Gain +50%, save 1 Compute, +5 Comfort, +3 Vegetation (Temperature)."
     )
+    assert (
+        clean_sol_markup("improves <icon_WaterTP_alt> <em>Water</em> of Mars.")
+        == "improves Water of Mars."
+    )
+    assert (
+        clean_sol_markup("improves <em>Water</em> <icon_WaterTP_alt> of Mars.")
+        == "improves Water of Mars."
+    )
 
 
 def test_csv_translation_precedence() -> None:
