@@ -605,12 +605,28 @@ class _LuaParser:
         return items
 
     def parse_named_table(self, var_name: str) -> dict[Any, Any] | list[Any] | None:
+        parts = [p for p in var_name.split(".") if p]
+        if not parts:
+            return None
         while self.cur().kind != "EOF":
-            tok = self.cur()
-            if tok.kind == "IDENT" and tok.value == var_name:
-                if self.peek().kind == "SYM" and self.peek().value == "=":
-                    self.advance()
-                    self.advance()
+            matched = True
+            offset = 0
+            for idx, part in enumerate(parts):
+                tok = self.peek(offset)
+                if tok.kind != "IDENT" or tok.value != part:
+                    matched = False
+                    break
+                offset += 1
+                if idx < len(parts) - 1:
+                    dot = self.peek(offset)
+                    if dot.kind != "SYM" or dot.value != ".":
+                        matched = False
+                        break
+                    offset += 1
+            if matched:
+                eq = self.peek(offset)
+                if eq.kind == "SYM" and eq.value == "=":
+                    self.pos = min(self.pos + offset + 1, len(self.tokens) - 1)
                     val = self._parse_expr()
                     if isinstance(val, (dict, list)):
                         return val

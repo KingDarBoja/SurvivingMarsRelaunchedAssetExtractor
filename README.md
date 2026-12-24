@@ -1,7 +1,7 @@
 # Surviving Mars: Relaunched — Asset Extractor
 
 A standalone, pure-Python asset extractor for **Surviving Mars: Relaunched** (`Project Spark`).
-It reads official uncompiled Lua presets from `ModTools\Src\`, unpacks Haemimont **`FLPK` v1 (`.fpk`)** archives natively (chunked ZSTD), decodes all **144 compiled Lua 5.3 `MapData/*.lua` bytecode files**, resolves localization across all 9 shipped languages, samples the Mars planetary overlay PNGs, and outputs **23 clean, normalized JSON files**—one per category—plus `manifest.json`.
+It reads official uncompiled Lua presets from `ModTools\Src\`, unpacks Haemimont **`FLPK` v1 (`.fpk`)** archives natively (chunked ZSTD), decodes all **144 compiled Lua 5.3 `MapData/*.lua` bytecode files**, resolves localization across all 9 shipped languages, samples the Mars planetary overlay PNGs, and outputs **24 clean, normalized JSON files**—one per category—plus `manifest.json`.
 
 > **No Java, no `unluac`, no `hpk.exe`, and no need to launch the game.**
 
@@ -27,7 +27,7 @@ uv sync
 ## Quick Start
 
 ```powershell
-# Full extraction (all 23 categories, English, all DLCs, compact map_coordinates.json)
+# Full extraction (all 24 categories, English, all DLCs, compact map_coordinates.json)
 uv run smr-extract --game-dir "D:\Steam\steamapps\common\Project Spark" --out ./output
 
 # Full extraction + convert referenced UI/DLC icons to PNG
@@ -72,6 +72,7 @@ uv run smr-extract merge-dump "$env:APPDATA\Surviving Mars Relaunched\SMR_AssetD
 | `factions` | `factions.json` | Martian & sponsor factions with likes, dislikes, polarizations |
 | `crops_and_meals` | `crops_and_meals.json` | Crops, meals, recipes, ingredients (*Feeding The Future* DLC) |
 | `traits` | `traits.json` | Colonist traits & status effects |
+| `colonists` | `colonists.json` | Specializations, age groups, interests, work types, stat impacts, death reasons |
 | `cargo` | `cargo.json` | Cargo prefabs, resources, units, resupply presets |
 | `resources` | `resources.json` | Resources, resource presets, terraforming params |
 | `game_rules` | `game_rules.json` | Optional mission game rules |

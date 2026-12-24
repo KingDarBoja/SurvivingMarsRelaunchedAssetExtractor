@@ -9,6 +9,7 @@ from smr_extractor.extractors.base import BaseExtractor
 from smr_extractor.extractors.buildings import BuildingsExtractor
 from smr_extractor.extractors.cargo import CargoExtractor
 from smr_extractor.extractors.challenges import ChallengesExtractor
+from smr_extractor.extractors.colonists import ColonistsExtractor
 from smr_extractor.extractors.commanders import CommandersExtractor
 from smr_extractor.extractors.constants import ConstantsExtractor
 from smr_extractor.extractors.crops_and_meals import CropsAndMealsExtractor
@@ -39,6 +40,7 @@ ALL_EXTRACTORS: tuple[BaseExtractor, ...] = (
     FactionsExtractor(),
     CropsAndMealsExtractor(),
     TraitsExtractor(),
+    ColonistsExtractor(),
     CargoExtractor(),
     ResourcesExtractor(),
     GameRulesExtractor(),

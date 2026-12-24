@@ -265,6 +265,7 @@ Every run writes `manifest.json` plus one formatted JSON file per requested cate
 | `factions.json` | `FactionDef/`, `FactionPolarizationDef.lua` | **30** factions, 10 polarizations | Founding criteria, liked/disliked laws, polarization tags, DLC tags |
 | `crops_and_meals.json` | `CropPreset.lua`, `Meal`, `ResourceProductionRecipe.lua`, `ResourceIngredient.lua` | **79** crops, 32 meals, 13 recipes, 8 ingredients | Growth time, water/O₂/food yields, soil quality, recipe inputs/outputs (*Feeding The Future* DLC) |
 | `traits.json` | `TraitPreset.lua`, `StatusEffectPreset.lua` | **64** traits, 18 status effects | Group, rarity, incompatibilities, stat modifiers |
+| `colonists.json` | `Lua/Specialization.lua`, `Lua/_GameConst.lua`, `Lua/Interests.lua`, `Data/StatsImpact.lua` (+ DLCs), `TraitPreset.lua`, `BuildingTemplate` | **8** specializations, **5** age groups, **13** interests, **7** work types, **43** stat impacts, **20** death reasons | Portrait icons, default interests, cross-linked workplaces, applicant weights, scaled stat modifiers |
 | `cargo.json` | `Cargo.lua`, `ResupplyPreset.lua` | **141** prefabs, 15 resources, 12 units, 2 cargo, 6 resupply | Price, weight (kg), pack size, DLC availability |
 | `resources.json` | `Resource.lua`, `ResourcePreset.lua`, `TerraformingParam.lua` | **49** resources, 64 resource presets, 4 terraforming params | Icons, display names, deposit scales, terraforming thresholds |
 | `game_rules.json` | `GameRuleDef.lua` | **34** rules | Challenge modifier %, description, incompatibilities, effects |

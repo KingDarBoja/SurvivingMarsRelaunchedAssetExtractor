@@ -100,6 +100,19 @@ def test_define_const_and_named_table() -> None:
     assert locales[32].text == "Olympus Mons"
 
 
+def test_parse_dotted_lua_table_assignment() -> None:
+    src = """
+    const.ColonistSpecialization = {
+        ["botanist"] = { display_name = T(3865, "Botanist"), sort_key = 7000 },
+        ["geologist"] = { display_name = T(3859, "Geologist"), sort_key = 5000 },
+    }
+    """
+    specs = parse_lua_table_assignment(src, "const.ColonistSpecialization")
+    assert isinstance(specs, dict)
+    assert specs["botanist"]["sort_key"] == 7000
+    assert specs["geologist"]["display_name"].text == "Geologist"
+
+
 def test_place_obj_nil_body_and_expressions() -> None:
     src = """
     PlaceObj('RewardFunding', nil)
